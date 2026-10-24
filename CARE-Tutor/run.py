@@ -13,7 +13,7 @@ from care_tutor.validation import require_fields
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True, help="External JSON session input.")
-    parser.add_argument("--output", type=Path, required=True, help="Local session output (do not publish).")
+    parser.add_argument("--output", type=Path, required=True, help="Session output JSON path.")
     parser.add_argument("--experience-bank", type=Path, default=Path("runtime/experience_bank.json"))
     args = parser.parse_args()
     data = json.loads(args.input.read_text(encoding="utf-8"))

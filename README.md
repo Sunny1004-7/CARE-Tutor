@@ -4,7 +4,7 @@ Code accompanying **Beyond Knowledge, Toward Care: A Cognition- and Affect-aware
 
 CARE-Tutor is a **Cognition- and Affect-aware REflective personalized Tutoring** framework. Demo is the accompanying **Dual-perspective pre-deployment evaluation** protocol.
 
-This anonymous review release contains the core tutoring framework and the expert- and learner-perspective evaluation code. Experimental datasets, learner records, dialogue transcripts, populated experience repositories, and experimental results are excluded.
+CARE-Tutor combines historical-record-grounded cognitive diagnosis, cognition-conditioned affect perception, and explicit pedagogical decisions to generate personalized tutoring responses. Response-level review and cross-session reflection support immediate refinement and experience-informed adaptation. Demo evaluates tutoring sessions from complementary expert and learner perspectives.
 
 ## Repository layout
 
@@ -28,12 +28,6 @@ Demo/
     evaluate.py       First-person learner evaluation
   rubrics.py          Appendix E criteria for both perspectives
   common.py           Evaluation I/O and aggregation
-docs/
-  method_alignment.md
-  input_format.md
-  anonymous_review.md
-tests/
-  test_workflow.py     Offline behavioral checks with synthetic in-memory fixtures
 ```
 
 ## Setup
@@ -62,17 +56,17 @@ export DEMO_STUDENT_MODEL="gpt-3.5-turbo"
 export DEMO_EVALUATOR_MODEL="gpt-4o"
 ```
 
-The paper uses GPT-3.5-turbo for tutoring and GPT-4o for evaluation. The internal response reviewer is a separate model call, with an independently configurable model. If a named model is unavailable at your endpoint, select an available model and report the substitution. `OPENAI_BASE_URL` defaults to `https://api.openai.com/v1`; provide the complete compatible API base path when using another endpoint.
+The default models are GPT-3.5-turbo for tutoring and learner simulation, and GPT-4o for evaluation. The response reviewer runs as a separate model call and can be configured independently through `CARE_REVIEW_MODEL`. `OPENAI_BASE_URL` defaults to `https://api.openai.com/v1`; set it to the compatible API base path when using another endpoint.
 
 ## Run CARE-Tutor
 
-Run all commands from the repository root. Supply your own records in the format described in [Input format](docs/input_format.md).
+Run all commands from the repository root. Prepare a UTF-8 JSON session input using the fields in [Input format](#input-format).
 
 ```sh
 python CARE-Tutor/run.py --input /path/to/session_input.json --output runtime/session.json --experience-bank runtime/experience_bank.json
 ```
 
-Enter learner messages interactively, then `/finish` after at least one tutoring turn. Session completion extracts a structured experience for subsequent sessions. The experience bank starts empty; no populated bank is included.
+Enter learner messages interactively, then `/finish` after at least one tutoring turn. Each turn produces a cognitive-affective profile, an instructional intention, selected strategies, and a reviewed tutoring response. The reviewer can request up to three revisions. Session completion extracts a structured experience and stores it in the experience bank for retrieval in subsequent sessions.
 
 ## Run Demo
 
@@ -89,22 +83,35 @@ python -m Demo.expert.evaluate --input runtime/session.json --output runtime/exp
 python -m Demo.student.evaluate --input runtime/session.json --output runtime/student_scores.json
 ```
 
-Both evaluators also accept a list of session objects. Each perspective has two groups of five criteria. Individual scores range from 0 to 10; group subtotals range from 0 to 50; the total ranges from 0 to 100. Batch summaries average session scores with equal weight. The learner perspective measures simulated **perceptions** of experience and effectiveness. These scores do not establish actual learning gains.
+Both evaluators also accept a list of session objects. Each perspective has two groups of five criteria. Individual scores range from 0 to 10; group subtotals range from 0 to 50; the total ranges from 0 to 100. Batch summaries average session scores with equal weight. The expert perspective assesses affective support and instructional professionalism. The learner perspective assesses learning experience and perceived learning effectiveness.
 
-The expert output additionally reports Weak Knowledge Recall and Affective Perception Accuracy when external references are available. Statistical metrics range from 0 to 1 and are not added to rubric totals. Undefined metrics are `null`. See [Input format](docs/input_format.md) for reference annotation and turn alignment.
+The expert output additionally reports Weak Knowledge Recall and Affective Perception Accuracy when reference annotations are available. These metrics range from 0 to 1 and are reported separately from rubric totals. Undefined metrics are represented as `null`.
 
-Keep experience banks separate across evaluation methods or splits. Reset to an empty bank for independent-session evaluation; reuse a bank deliberately for cross-session accumulation experiments. Simulation references are retained for scoring and are never passed to the tutor.
+Use a separate experience bank for each evaluation method or split. Start with an empty bank for independent-session evaluation, or reuse a bank for cross-session accumulation. Reference annotations are used by the statistical evaluator, while the tutor operates on historical records and the ongoing dialogue.
 
-## Offline checks
+## Input format
 
-```sh
-python -B -m unittest discover -s tests -v
-```
+### Tutoring session
 
-Tests use deterministic model doubles and temporary storage. They verify orchestration, conditioned profiling, bounded revision, reflection persistence, reference metrics, and both scoring perspectives without API calls or experimental data.
+| Field | Type | Description |
+| --- | --- | --- |
+| `conversation_id` | String, optional | Session identifier; generated if absent |
+| `historical_records` | Nonempty array of objects | Exercise records preceding the target exercise |
+| `historical_records[].exercise` | String | Historical exercise text |
+| `historical_records[].concepts` | Nonempty array of strings | Associated knowledge concepts |
+| `historical_records[].correct` | Boolean | Observed response correctness |
+| `target_exercise` | String | Exercise addressed in the tutoring session |
 
-## Implementation scope
+### Simulated learner
 
-This release refactors the research implementation into a compact sequential pipeline and rewrites prompts in English to match the supplied manuscript. It is intended to make the method and evaluation protocol inspectable and runnable. It does not contain the original experiment data, original Chinese prompts, baseline implementations, or reported result tables, and does not establish numerical reproduction of the paper. Model outputs, endpoint behavior, supplied records, personality profiles, decoding settings, and experience-bank state can affect results.
+Learner simulation additionally requires a `personality_profile` object with four string fields: `help_seeking_behavior`, `frustration_sensitivity`, `emotional_dynamics`, and `self_evaluation_tendencies`. The learner agent combines this profile with historical exercise records and updates its emotional state during the interaction. The optional `reference_weak_concepts` field supplies an array of concept labels for Weak Knowledge Recall.
 
-See [Method alignment](docs/method_alignment.md) for the mapping to manuscript sections and explicit implementation choices, and [Anonymous review](docs/anonymous_review.md) for release preparation.
+### Evaluation session
+
+Both evaluators accept a session object or an array of session objects. Each session has a unique `conversation_id`, a `target_exercise`, and a `dialogue` array. Dialogue entries contain `role` (`student` or `tutor`) and `content` (string), with alternating roles. The learner evaluator also uses the session's `historical_records` and `personality_profile`. Simulation output contains these fields directly.
+
+For Weak Knowledge Recall, provide `references.weak_concepts` and `cognitive_profile.weak_concepts`. For Affective Perception Accuracy, provide `references.emotions` aligned with `turn_traces`, where each trace contains `learner_profile.affective.primary_emotion`. Concept names and emotion labels use exact matching. A terminal learner utterance with no subsequent tutor response remains in the dialogue but has no corresponding affect prediction.
+
+## Output format
+
+Tutoring output contains the dialogue, cognitive profile, per-turn learner profiles, instructional intentions, strategies, review feedback, and session reflection. Simulation output adds the learner's historical records, personality profile, emotional states, and reference annotations. Evaluation output contains criterion scores, category subtotals, the overall score, explanations, and batch means.

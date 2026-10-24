@@ -72,7 +72,7 @@ def aggregate(results, rubric):
 def evaluation_cli(evaluate, rubric, description):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--input", type=Path, required=True, help="External session JSON object or list.")
-    parser.add_argument("--output", type=Path, required=True, help="Local evaluation output; excluded from release.")
+    parser.add_argument("--output", type=Path, required=True, help="Evaluation output JSON path.")
     args = parser.parse_args()
     client = evaluator_client()
     results = [evaluate(client, session) for session in load_sessions(args.input)]

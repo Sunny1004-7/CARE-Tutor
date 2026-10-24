@@ -14,4 +14,4 @@ Run the interactive entry point from the repository root:
 python CARE-Tutor/run.py --input /path/to/session_input.json --output runtime/session.json
 ```
 
-See the root README for model configuration and `docs/input_format.md` for input requirements.
+See the [root README](../README.md) for model configuration and input formats.
