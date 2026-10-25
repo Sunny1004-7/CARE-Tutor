@@ -1,12 +1,6 @@
 # CARE-Tutor
 
-The core method follows three components in Sections 4.1-4.3:
-
-1. Diagnose cognition from historical exercise records once per session; infer affect from that diagnosis and the full dialogue on every turn.
-2. Infer a structured tutoring intention, choose pedagogical strategies, and generate a Socratic tutoring response.
-3. Independently review and refine each response, then extract a reusable structured experience after the completed session.
-
-All prompt templates are in `care_tutor/prompts.py`. Retrieval uses four signature fields: emotions, knowledge concepts, learning difficulties, and instructional needs. The bank is created locally at runtime and is empty for a fresh installation.
+`care_tutor/` contains the tutoring workflow, learner profiles, prompts, model client, and experience storage. `run.py` starts an interactive tutoring session.
 
 Run the interactive entry point from the repository root:
 
